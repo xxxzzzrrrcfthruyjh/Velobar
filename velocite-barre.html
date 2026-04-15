@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>VéloBar</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@300;400;500&display=swap');
+  :root {
+    --bg:#0a0a0a;--surface:#111;--border:#222;--accent:#e8ff47;
+    --accent2:#ff4757;--text:#f0f0f0;--muted:#555;
+    --green:#2ecc71;--orange:#f39c12;--red:#e74c3c;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{background:var(--bg);color:var(--text);font-family:'DM Mono',monospace;min-height:100vh;overflow-x:hidden}
+  header{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--border)}
+  .logo{font-family:'Bebas Neue',sans-serif;font-size:28px;letter-spacing:3px;color:var(--accent)}
+  .logo span{color:var(--text)}
+  .header-badge{font-size:10px;color:var(--muted);letter-spacing:2px;text-transform:uppercase}
+  main{padding:0 0 100px 0}
+  .video-zone{position:relative;background:#000;width:100%;aspect-ratio:4/3;overflow:hidden}
+  #videoEl{width:100%;height:100%;object-fit:cover;display:block}
+  #canvasEl{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none}
+  .video-overlay{position:absolute;top:0;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(0,0,0,.75)}
+  .video-overlay.hidden{display:none}
+  .overlay-icon{font-size:48px;opacity:.6}
+  .overlay-text{font-size:13px;color:var(--muted);text-align:center;letter-spacing:1px;line-height:1.8}
+  .tracking-bar{display:flex;align-items:center;justify-content:space-between;padding:8px 16px;background:var(--surface);border-bottom:1px solid var(--border);font-size:11px;letter-spacing:1px}
+  .tracking-dot{width:8px;height:8px;border-radius:50%;background:var(--muted);margin-right:8px;transition:background .3s}
+  .tracking-dot.active{background:var(--accent);box-shadow:0 0 8px var(--accent);animation:pulse 1s infinite}
+  .tracking-dot.recording{background:var(--accent2);box-shadow:0 0 8px var(--accent2);animation:pulse .5s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+  .tracking-left{display:flex;align-items:center}
+  .metrics-grid{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--border);border-bottom:1px solid var(--border)}
+  .metric-card{background:var(--surface);padding:16px;display:flex;flex-direction:column;gap:4px}
+  .metric-label{font-size:9px;color:var(--muted);letter-spacing:2px;text-transform:uppercase}
+  .metric-value{font-family:'Bebas Neue',sans-serif;font-size:42px;line-height:1;color:var(--accent);transition:color .3s}
+  .metric-value.warn{color:var(--orange)}
+  .metric-value.danger{color:var(--red)}
+  .metric-unit{font-size:11px;color:var(--muted)}
+  .zone-banner{padding:10px 20px;text-align:center;font-size:11px;letter-spacing:3px;text-transform:uppercase;font-weight:500;background:var(--surface);border-bottom:1px solid var(--border);transition:all .3s}
+  .zone-banner.z1{background:#1a0a0a;color:var(--red);border-color:var(--red)}
+  .zone-banner.z2{background:#1a1000;color:var(--orange);border-color:var(--orange)}
+  .zone-banner.z3{background:#0a1a00;color:var(--green);border-color:var(--green)}
+  .zone-banner.z4{background:#0a0a1a;color:#7c83ff;border-color:#7c83ff}
+  .section-title{font-size:10px;letter-spacing:3px;color:var(--muted);text-transform:uppercase;padding:16px 20px 8px}
+  .rep-list{padding:0 16px;display:flex;flex-direction:column;gap:6px}
+  .rep-item{display:flex;align-items:center;justify-content:space-between;background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:10px 14px;animation:slideIn .3s ease}
+  @keyframes slideIn{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:translateX(0)}}
+  .rep-num{font-family:'Bebas Neue',sans-serif;font-size:22px;color:var(--muted);width:32px}
+  .rep-details{flex:1;padding:0 12px}
+  .rep-vel{font-family:'Bebas Neue',sans-serif;font-size:20px}
+  .rep-vel.good{color:var(--green)}.rep-vel.ok{color:var(--orange)}.rep-vel.bad{color:var(--red)}
+  .rep-meta{font-size:10px;color:var(--muted)}
+  .rep-bar-wrap{width:60px;height:4px;background:var(--border);border-radius:2px;overflow:hidden}
+  .rep-bar-fill{height:100%;border-radius:2px;transition:width .5s ease}
+  .fatigue-section{padding:16px 20px;background:var(--surface);margin:16px;border-radius:4px;border:1px solid var(--border)}
+  .fatigue-label{font-size:10px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-bottom:8px}
+  .fatigue-track{height:6px;background:var(--border);border-radius:3px;overflow:hidden;margin-bottom:6px}
+  .fatigue-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--green),var(--orange),var(--red));transition:width .5s ease}
+  .fatigue-note{font-size:10px;color:var(--muted)}
+  .config-section{padding:0 16px 16px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .config-item{background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:10px 12px}
+  .config-label{font-size:9px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-bottom:4px}
+  .config-input{background:transparent;border:none;outline:none;color:var(--text);font-family:'Bebas Neue',sans-serif;font-size:24px;width:100%;letter-spacing:1px}
+  .bottom-controls{position:fixed;bottom:0;left:0;right:0;display:flex;gap:1px;background:var(--border);border-top:1px solid var(--border);z-index:100}
+  .btn{flex:1;padding:18px 10px;border:none;background:var(--surface);color:var(--text);font-family:'Bebas Neue',sans-serif;font-size:16px;letter-spacing:2px;cursor:pointer;transition:all .15s;text-transform:uppercase}
+  .btn:active{background:#1a1a1a}
+  .btn.primary{background:var(--accent);color:#000;flex:2}
+  .btn.primary:active{background:#c8e030}
+  .btn.danger{background:#1a0505;color:var(--red)}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:200;display:flex;align-items:center;justify-content:center;padding:20px}
+  .modal.hidden{display:none}
+  .modal-box{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:24px;width:100%;max-width:360px}
+  .modal-title{font-family:'Bebas Neue',sans-serif;font-size:32px;letter-spacing:3px;color:var(--accent);margin-bottom:4px}
+  .modal-sub{font-size:10px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-bottom:16px}
+  .modal-text{font-size:12px;color:var(--muted);line-height:1.8;margin-bottom:20px}
+  .modal-steps{display:flex;flex-direction:column;gap:12px;margin-bottom:24px}
+  .modal-step{display:flex;align-items:flex-start;gap:12px;font-size:12px;color:var(--text);line-height:1.6}
+  .step-num{font-family:'Bebas Neue',sans-serif;font-size:22px;color:var(--accent);min-width:24px;line-height:1}
+  .modal-btn{width:100%;padding:14px;background:var(--accent);color:#000;border:none;font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:2px;cursor:pointer;border-radius:4px}
+  .empty-state{text-align:center;padding:32px 20px;color:var(--muted);font-size:12px;line-height:2;letter-spacing:1px}
+  .empty-state-icon{font-size:32px;margin-bottom:8px;opacity:.4}
+  .slider-wrap{padding:0 16px 16px}
+  .slider-label{font-size:10px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-bottom:6px;display:flex;justify-content:space-between}
+  input[type=range]{width:100%;accent-color:var(--accent);-webkit-appearance:none;height:4px;background:var(--border);border-radius:2px;outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--accent);cursor:pointer}
+  .info-box{margin:0 16px 16px;padding:12px 14px;background:var(--surface);border:1px solid var(--border);border-radius:4px;border-left:3px solid var(--accent)}
+  .info-box p{font-size:10px;color:var(--muted);line-height:1.8;letter-spacing:.5px}
+  .info-box strong{color:var(--text)}
+</style>
+</head>
+<body>
+
+<div class="modal" id="calibModal">
+  <div class="modal-box">
+    <div class="modal-title">VÉLOBAR</div>
+    <div class="modal-sub">MESURE DE VÉLOCITÉ — DÉVELOPPÉ COUCHÉ</div>
+    <div class="modal-text">L'application analyse le mouvement de ta barre via la caméra et calcule la vélocité en temps réel.</div>
+    <div class="modal-steps">
+      <div class="modal-step">
+        <div class="step-num">1</div>
+        <div>Place ton téléphone <strong>sur le côté</strong>, à 1–2 m de toi, caméra orientée vers la barre.</div>
+      </div>
+      <div class="modal-step">
+        <div class="step-num">2</div>
+        <div>La barre doit être <strong>visible en entier</strong> dans le cadre, en position basse.</div>
+      </div>
+      <div class="modal-step">
+        <div class="step-num">3</div>
+        <div>Renseigne la <strong>charge</strong> et la <strong>distance</strong> de déplacement, puis appuie sur Démarrer.</div>
+      </div>
+      <div class="modal-step">
+        <div class="step-num">4</div>
+        <div>Ajuste la <strong>sensibilité</strong> si les détections sont trop fréquentes ou insuffisantes.</div>
+      </div>
+    </div>
+    <button class="modal-btn" onclick="startApp()">AUTORISER LA CAMÉRA</button>
+  </div>
+</div>
+
+<header>
+  <div class="logo">Vélo<span>Bar</span></div>
+  <div class="header-badge">DÉVELOPPÉ COUCHÉ</div>
+</header>
+
+<main>
+  <div class="video-zone">
+    <video id="videoEl" autoplay playsinline muted></video>
+    <canvas id="canvasEl"></canvas>
+    <div class="video-overlay hidden" id="videoOverlay">
+      <div class="overlay-icon">📷</div>
+      <div class="overlay-text">Caméra non disponible<br>Autorise l'accès dans ton navigateur</div>
+    </div>
+  </div>
+
+  <div class="tracking-bar">
+    <div class="tracking-left">
+      <div class="tracking-dot" id="trackDot"></div>
+      <span id="trackStatus" style="color:var(--muted)">EN ATTENTE</span>
+    </div>
+    <span id="frameRate" style="color:var(--muted)">— FPS</span>
+  </div>
+
+  <div class="zone-banner" id="zoneBanner">— APPUIE SUR DÉMARRER —</div>
+
+  <div class="metrics-grid">
+    <div class="metric-card">
+      <div class="metric-label">Vélocité Moy.</div>
+      <div class="metric-value" id="velMoy">0.00</div>
+      <div class="metric-unit">m/s</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Vélocité Pic</div>
+      <div class="metric-value" id="velPic">0.00</div>
+      <div class="metric-unit">m/s</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Durée Rep.</div>
+      <div class="metric-value" id="durRep">—</div>
+      <div class="metric-unit">sec</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Répétitions</div>
+      <div class="metric-value" id="repCount">0</div>
+      <div class="metric-unit">reps</div>
+    </div>
+  </div>
+
+  <div class="fatigue-section" id="fatigueSection" style="display:none">
+    <div class="fatigue-label">Indice de fatigue (perte de vélocité)</div>
+    <div class="fatigue-track">
+      <div class="fatigue-fill" id="fatigueFill" style="width:0%"></div>
+    </div>
+    <div class="fatigue-note" id="fatigueNote">—</div>
+  </div>
+
+  <div class="section-title">PARAMÈTRES</div>
+  <div class="config-section">
+    <div class="config-item">
+      <div class="config-label">Charge (kg)</div>
+      <input class="config-input" type="number" id="weightInput" value="60" min="1" max="300">
+    </div>
+    <div class="config-item">
+      <div class="config-label">Distance (cm)</div>
+      <input class="config-input" type="number" id="distInput" value="40" min="10" max="80">
+    </div>
+  </div>
+
+  <div class="slider-wrap">
+    <div class="slider-label">
+      <span>SENSIBILITÉ DÉTECTION</span>
+      <span id="sensVal">18</span>
+    </div>
+    <input type="range" id="sensitivitySlider" min="5" max="60" value="18"
+      oninput="document.getElementById('sensVal').textContent=this.value">
+  </div>
+
+  <div class="info-box">
+    <p>
+      <strong>Zones de vélocité (développé couché)</strong><br>
+      &gt; 1.0 m/s — Force-vitesse / Puissance<br>
+      0.75–1.0 m/s — Zone de puissance<br>
+      0.50–0.75 m/s — Hypertrophie / Force<br>
+      &lt; 0.50 m/s — Force maximale<br><br>
+      <strong>Règle des 20%</strong> : si la vélocité chute de plus de 20% vs la 1ère rep, considère arrêter la série.
+    </p>
+  </div>
+
+  <div class="section-title">HISTORIQUE SÉRIE</div>
+  <div class="rep-list" id="repList">
+    <div class="empty-state">
+      <div class="empty-state-icon">⚡</div>
+      Lance le tracking et commence<br>ton développé couché
+    </div>
+  </div>
+</main>
+
+<div class="bottom-controls">
+  <button class="btn danger" onclick="resetSession()">RESET</button>
+  <button class="btn primary" id="mainBtn" onclick="toggleTracking()">DÉMARRER</button>
+  <button class="btn" onclick="switchCamera()">🔄 CAM</button>
+</div>
+
+<script>
+let stream=null,animFrame=null,isTracking=false,facingMode='environment';
+let lastFrameData=null,repHistory=[],currentRepData=[];
+let repStartTime=null,repPhase='idle',peakVelocity=0;
+let motionBuffer=[],frameCount=0,lastFpsTime=performance.now(),displayedFps=30;
+let stillFrames=0;
+
+const video=document.getElementById('videoEl');
+const canvas=document.getElementById('canvasEl');
+const ctx=canvas.getContext('2d');
+const off=document.createElement('canvas');
+const offCtx=off.getContext('2d');
+
+async function startApp(){
+  document.getElementById('calibModal').classList.add('hidden');
+  await initCamera();
+}
+
+async function initCamera(){
+  try{
+    if(stream) stream.getTracks().forEach(t=>t.stop());
+    stream=await navigator.mediaDevices.getUserMedia({
+      video:{facingMode,width:{ideal:640},height:{ideal:480},frameRate:{ideal:60}},
+      audio:false
+    });
+    video.srcObject=stream;
+    await video.play();
+    document.getElementById('videoOverlay').classList.add('hidden');
+    resizeCanvas();
+    loop();
+  }catch(e){
+    document.getElementById('videoOverlay').classList.remove('hidden');
+  }
+}
+
+function resizeCanvas(){
+  const r=canvas.parentElement.getBoundingClientRect();
+  canvas.width=r.width; canvas.height=r.width*(3/4);
+  off.width=Math.floor(r.width/5); off.height=Math.floor(r.width*(3/4)/5);
+}
+
+function switchCamera(){
+  facingMode=facingMode==='environment'?'user':'environment';
+  initCamera();
+}
+
+function loop(){
+  animFrame=requestAnimationFrame(loop);
+  frameCount++;
+  const now=performance.now();
+  if(now-lastFpsTime>1000){
+    displayedFps=Math.round(frameCount*1000/(now-lastFpsTime));
+    document.getElementById('frameRate').textContent=displayedFps+' FPS';
+    frameCount=0; lastFpsTime=now;
+  }
+  if(video.readyState<2) return;
+
+  offCtx.drawImage(video,0,0,off.width,off.height);
+  const fd=offCtx.getImageData(0,0,off.width,off.height);
+
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  drawGuide();
+
+  if(lastFrameData&&isTracking){
+    const m=computeMotion(fd.data,lastFrameData,off.width,off.height);
+    processMotion(m,now);
+    drawOverlay(m);
+  }
+  lastFrameData=fd.data.slice();
+}
+
+function computeMotion(cur,prev,w,h){
+  const cy=Math.floor(h*0.2), ey=Math.floor(h*0.8);
+  let total=0,topH=0,botH=0;
+  const mid=Math.floor((cy+ey)/2);
+  for(let y=cy;y<ey;y++){
+    for(let x=0;x<w;x++){
+      const i=(y*w+x)*4;
+      const g=(cur[i]+cur[i+1]+cur[i+2])/3;
+      const gp=(prev[i]+prev[i+1]+prev[i+2])/3;
+      const d=Math.abs(g-gp);
+      total+=d;
+      if(y<mid) topH+=d; else botH+=d;
+    }
+  }
+  const area=w*(ey-cy);
+  const halfArea=w*(mid-cy);
+  return{total:total/area, top:topH/halfArea, bot:botH/halfArea};
+}
+
+function processMotion(m,ts){
+  const sens=parseInt(document.getElementById('sensitivitySlider').value);
+  const thresh=sens*0.12;
+  motionBuffer.push(m.total);
+  if(motionBuffer.length>20) motionBuffer.shift();
+
+  if(m.total<thresh*0.25){
+    stillFrames++;
+    if(stillFrames>8 && repPhase==='ascending' && ts-(repStartTime||0)>300){
+      finishRep(ts);
+    }
+    if(stillFrames>15) repPhase='idle';
+    return;
+  }
+  stillFrames=0;
+
+  if(m.total>thresh){
+    const goDown=m.bot>m.top*1.15;
+    const goUp=m.top>m.bot*1.15;
+
+    if(goDown && repPhase==='idle'){
+      repPhase='descending';
+      setDot('active');
+      setStatus('↓ DESCENTE');
+    }
+    if(goUp && (repPhase==='descending'||repPhase==='idle')){
+      if(repPhase==='idle') return;
+      repPhase='ascending';
+      repStartTime=ts;
+      peakVelocity=0;
+      currentRepData=[];
+      setDot('recording');
+      setStatus('↑ POUSSÉE');
+    }
+    if(repPhase==='ascending'){
+      const dist=parseInt(document.getElementById('distInput').value)/100;
+      const rawV=(m.total/sens)*dist*Math.max(displayedFps,15)*0.075;
+      const v=Math.min(rawV,2.2);
+      currentRepData.push(v);
+      if(v>peakVelocity) peakVelocity=v;
+      document.getElementById('velMoy').textContent=v.toFixed(2);
+      colorize('velMoy',v);
+    }
+  }
+}
+
+function finishRep(ts){
+  if(currentRepData.length<4) return;
+  const dur=(ts-repStartTime)/1000;
+  if(dur<0.15||dur>4) return;
+  const avg=currentRepData.reduce((s,v)=>s+v,0)/currentRepData.length;
+  if(avg<0.05) return;
+
+  repHistory.push({avg,peak:peakVelocity,dur,ts});
+  document.getElementById('velMoy').textContent=avg.toFixed(2);
+  document.getElementById('velPic').textContent=peakVelocity.toFixed(2);
+  document.getElementById('durRep').textContent=dur.toFixed(1);
+  document.getElementById('repCount').textContent=repHistory.length;
+  colorize('velMoy',avg); colorize('velPic',peakVelocity);
+  updateZone(avg);
+  addRepItem(avg,peakVelocity,dur);
+  updateFatigue();
+
+  repPhase='idle'; peakVelocity=0;
+  setDot('active'); setStatus('ACTIF');
+}
+
+function drawGuide(){
+  const w=canvas.width, h=canvas.height;
+  ctx.strokeStyle='rgba(232,255,71,0.2)';
+  ctx.lineWidth=1; ctx.setLineDash([5,5]);
+  ctx.strokeRect(w*0.05,h*0.2,w*0.9,h*0.6);
+  ctx.setLineDash([]);
+  ctx.fillStyle='rgba(232,255,71,0.15)';
+  ctx.font='10px DM Mono,monospace';
+  ctx.fillText('ZONE DE DÉTECTION',w*0.07,h*0.18);
+}
+
+function drawOverlay(m){
+  const sens=parseInt(document.getElementById('sensitivitySlider').value);
+  const thresh=sens*0.12;
+  const w=canvas.width, h=canvas.height;
+  const intensity=Math.min(m.total/(thresh*2),1);
+  const bw=w*0.5, bx=w*0.25, by=h-12;
+  ctx.fillStyle='rgba(0,0,0,0.4)';
+  ctx.fillRect(bx,by-3,bw,6);
+  const g=ctx.createLinearGradient(bx,0,bx+bw,0);
+  g.addColorStop(0,'#2ecc71'); g.addColorStop(0.5,'#f39c12'); g.addColorStop(1,'#e74c3c');
+  ctx.fillStyle=g;
+  ctx.fillRect(bx,by-3,bw*intensity,6);
+
+  if(repPhase!=='idle'){
+    ctx.fillStyle=repPhase==='ascending'?'#e8ff47':'#7c83ff';
+    ctx.font='bold 14px Bebas Neue,sans-serif';
+    ctx.textAlign='center';
+    ctx.fillText(repPhase==='ascending'?'↑  POUSSÉE':'↓  DESCENTE',w/2,h*0.17);
+    ctx.textAlign='left';
+  }
+}
+
+function colorize(id,v){
+  const el=document.getElementById(id);
+  el.className='metric-value';
+  if(v<0.5) el.classList.add('danger');
+  else if(v<0.8) el.classList.add('warn');
+}
+
+function updateZone(v){
+  const b=document.getElementById('zoneBanner');
+  b.className='zone-banner';
+  if(v>=1.0){b.classList.add('z4');b.textContent='⚡ FORCE-VITESSE / PUISSANCE (>1.0 m/s)'}
+  else if(v>=0.75){b.classList.add('z3');b.textContent='🔥 ZONE PUISSANCE (0.75–1.0 m/s)'}
+  else if(v>=0.5){b.classList.add('z2');b.textContent='💪 HYPERTROPHIE / FORCE (0.50–0.75 m/s)'}
+  else{b.classList.add('z1');b.textContent='🧱 FORCE MAXIMALE (<0.50 m/s)'}
+}
+
+function addRepItem(avg,peak,dur){
+  const list=document.getElementById('repList');
+  const empty=list.querySelector('.empty-state');
+  if(empty) empty.remove();
+  const n=repHistory.length;
+  const first=repHistory[0].avg;
+  const drop=n>1?((first-avg)/first*100):0;
+  const vc=avg>=0.8?'good':avg>=0.5?'ok':'bad';
+  const bw=Math.min((avg/1.5)*100,100);
+  const bc=avg>=0.8?'#2ecc71':avg>=0.5?'#f39c12':'#e74c3c';
+  const item=document.createElement('div');
+  item.className='rep-item';
+  item.innerHTML=`
+    <div class="rep-num">${n}</div>
+    <div class="rep-details">
+      <div class="rep-vel ${vc}">${avg.toFixed(2)} m/s</div>
+      <div class="rep-meta">pic ${peak.toFixed(2)} · ${dur.toFixed(1)}s${n>1?' · '+(drop>0?'-':'')+drop.toFixed(0)+'%':' · REF'}</div>
+    </div>
+    <div class="rep-bar-wrap"><div class="rep-bar-fill" style="width:${bw}%;background:${bc}"></div></div>`;
+  list.insertBefore(item,list.firstChild);
+}
+
+function updateFatigue(){
+  if(repHistory.length<2) return;
+  document.getElementById('fatigueSection').style.display='block';
+  const f=Math.max(0,Math.min(((repHistory[0].avg-repHistory[repHistory.length-1].avg)/repHistory[0].avg)*100,100));
+  document.getElementById('fatigueFill').style.width=f+'%';
+  let note;
+  if(f<10) note='✅ Fatigue minimale — qualité maintenue';
+  else if(f<20) note='⚠️ Légère fatigue — surveille la prochaine rep';
+  else if(f<35) note='🟠 Fatigue modérée — envisage de stopper la série';
+  else note='🔴 Fatigue importante — arrête la série';
+  document.getElementById('fatigueNote').textContent=note;
+}
+
+function setDot(cls){document.getElementById('trackDot').className='tracking-dot '+cls}
+function setStatus(s){document.getElementById('trackStatus').textContent=s;document.getElementById('trackStatus').style.color=s==='EN PAUSE'?'var(--muted)':'var(--text)'}
+
+function toggleTracking(){
+  isTracking=!isTracking;
+  const btn=document.getElementById('mainBtn');
+  if(isTracking){
+    btn.textContent='PAUSE'; btn.style.background='#333'; btn.style.color='var(--accent)';
+    setDot('active'); setStatus('ACTIF');
+    document.getElementById('zoneBanner').textContent='— EN ATTENTE DE MOUVEMENT —';
+    document.getElementById('zoneBanner').className='zone-banner';
+  } else {
+    btn.textContent='DÉMARRER'; btn.style.background='var(--accent)'; btn.style.color='#000';
+    setDot(''); setStatus('EN PAUSE'); repPhase='idle';
+  }
+}
+
+function resetSession(){
+  repHistory=[]; currentRepData=[]; repPhase='idle'; peakVelocity=0; motionBuffer=[]; stillFrames=0;
+  ['velMoy','velPic'].forEach(id=>{document.getElementById(id).textContent='0.00';document.getElementById(id).className='metric-value'});
+  document.getElementById('durRep').textContent='—';
+  document.getElementById('repCount').textContent='0';
+  document.getElementById('zoneBanner').className='zone-banner';
+  document.getElementById('zoneBanner').textContent='— APPUIE SUR DÉMARRER —';
+  document.getElementById('fatigueSection').style.display='none';
+  document.getElementById('repList').innerHTML='<div class="empty-state"><div class="empty-state-icon">⚡</div>Lance le tracking et commence<br>ton développé couché</div>';
+  if(isTracking){isTracking=false;document.getElementById('mainBtn').textContent='DÉMARRER';document.getElementById('mainBtn').style.background='var(--accent)';document.getElementById('mainBtn').style.color='#000'}
+  setDot(''); setStatus('EN ATTENTE');
+}
+
+window.addEventListener('resize',resizeCanvas);
+</script>
+</body>
+</html>
